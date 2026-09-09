@@ -72,6 +72,7 @@ nav:
       - Plotly raster viewer: widgets/raster_viewer.md
       - PlotlyPlotWidget: widgets/plotly_plot.md
       - NicePool: widgets/nicepool.md
+      - NicePoolWebView: widgets/nicepool_web_view.md
       - TableWidget: widgets/table_widget.md
       - TreeWidget: widgets/tree_widget.md
   - API notes: api/widget-api.md

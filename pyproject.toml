@@ -105,13 +105,20 @@ python_version = "3.12"
 strict = true
 files = [
     "src/nicewidgets/raster_viewer_widget",
+    "src/nicewidgets/nicepool_web_view",
     "examples/raster_viewer_widget",
+    "examples/nicepool_web_view",
     "tests/nicewidgets/raster_viewer_widget",
+    "tests/nicewidgets/nicepool_web_view",
 ]
 
 [[tool.mypy.overrides]]
 module = ["nicewidgets.*"]
 follow_untyped_imports = true
+
+[[tool.mypy.overrides]]
+module = ["pandas", "pandas.*"]
+ignore_missing_imports = true
 
 [project.urls]
 Homepage = "https://github.com/mapmanager/nicewidgets"
