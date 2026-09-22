@@ -6,6 +6,7 @@ import asyncio
 from pathlib import Path
 
 from nicewidgets.upload_widget.normalize import normalize_uploaded_file
+from nicewidgets.upload_widget.upload_widget import CancelToken, UploadWidget
 
 
 class PathUpload:
@@ -34,6 +35,40 @@ class DataUpload:
     def __init__(self, data: bytes, *, name: str) -> None:
         self._data = data
         self.name = name
+
+
+async def _paths_ready(_paths: list[Path], _cancel: CancelToken) -> None:
+    """No-op callback for widget construction tests."""
+
+
+def test_upload_widget_uses_default_header_without_button_props() -> None:
+    widget = UploadWidget(
+        label='Upload File',
+        accept='.tif',
+        on_paths_ready=_paths_ready,
+        show_inline_status=False,
+    )
+
+    assert 'header' not in widget._upload.slots
+
+
+def test_upload_widget_builds_button_header_when_button_props_are_provided() -> None:
+    widget = UploadWidget(
+        label='Upload File',
+        accept='.tif',
+        on_paths_ready=_paths_ready,
+        show_inline_status=False,
+        button_props='dense no-caps',
+    )
+
+    header = widget._upload.slots['header']
+    button = header.children[0]
+    trigger = button.default_slot.children[0]
+
+    assert button._props['label'] == 'Upload File'
+    assert button._props['dense'] is True
+    assert button._props['no-caps'] is True
+    assert trigger.tag == 'q-uploader-add-trigger'
 
 
 def test_normalize_returns_existing_path_when_suffix_is_present(tmp_path: Path) -> None:

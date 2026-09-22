@@ -15,6 +15,23 @@ from nicewidgets.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+_BUTTON_UPLOAD_CSS_CLASS = 'nicewidgets-upload-button'
+_BUTTON_UPLOAD_CSS = """
+.nicewidgets-upload-button {
+    width: fit-content;
+    min-width: 0;
+    max-height: none;
+    background: transparent;
+    box-shadow: none;
+}
+.nicewidgets-upload-button .q-uploader__header {
+    background: transparent;
+}
+.nicewidgets-upload-button .q-uploader__list {
+    display: none;
+}
+"""
+
 
 @dataclass
 class CancelToken:
@@ -56,8 +73,11 @@ class UploadWidget:
             beside the uploader. When False, callers are expected to drive their
             own progress UI from ``on_progress``.
         extra_props: Additional Quasar props appended to the inner ``ui.upload``
-            (e.g. ``'flat dense bordered hide-upload-btn'``).
+            (e.g. ``'flat bordered hide-upload-btn'``).
         extra_classes: Additional CSS classes applied to the inner ``ui.upload``.
+        button_props: When provided, replace the standard uploader header with
+            one button using these Quasar props. The underlying uploader remains
+            the drag-and-drop target.
         reset_after_batch: When True, call the inner ``ui.upload.reset()`` after
             ``on_paths_ready`` returns to clear the queue UI for repeat use.
     """
@@ -75,6 +95,7 @@ class UploadWidget:
         show_inline_status: bool = True,
         extra_props: str = '',
         extra_classes: str = '',
+        button_props: str | None = None,
         reset_after_batch: bool = True,
     ) -> None:
         self._label = label
@@ -87,6 +108,7 @@ class UploadWidget:
         self._show_inline_status = bool(show_inline_status)
         self._extra_props = extra_props
         self._extra_classes = extra_classes
+        self._button_props = button_props
         self._reset_after_batch = bool(reset_after_batch)
 
         self._cancel = CancelToken(cancelled=False)
@@ -150,6 +172,12 @@ class UploadWidget:
         ).props(props).classes('w-full')
         if self._extra_classes:
             upload = upload.classes(self._extra_classes)
+        if self._button_props is not None:
+            ui.add_css(_BUTTON_UPLOAD_CSS)
+            upload = upload.classes(_BUTTON_UPLOAD_CSS_CLASS)
+            with upload.add_slot('header'):
+                with ui.button(self._label).props(self._button_props):
+                    ui.element('q-uploader-add-trigger')
         self._upload = upload
 
     def _set_spinner_visible(self, visible: bool) -> None:
