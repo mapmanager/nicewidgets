@@ -43,6 +43,24 @@ export function clipboardCopyAvailable(hostClipboardBridge = false) {
 }
 
 /**
+ * Select Copy view transport for the current shell.
+ *
+ * Prefer the Python host bridge when enabled (NiceGUI native / pywebview).
+ * WKWebView often exposes ``navigator.clipboard.write`` + ``ClipboardItem``
+ * but then rejects image writes; the working Plotly path uses the same host
+ * preference. Browser sessions use the Clipboard API only.
+ *
+ * @param {boolean} [hostClipboardBridge=false] Python native clipboard bridge.
+ * @returns {'host'|'browser'|'none'} Copy transport to use.
+ */
+export function selectClipboardCopyPath(hostClipboardBridge = false) {
+  const useHost = hostClipboardBridge === true || hostClipboardBridge === 'true';
+  if (useHost) return 'host';
+  if (clipboardImageSupported()) return 'browser';
+  return 'none';
+}
+
+/**
  * Draw raster + overlays into one offscreen canvas and encode a PNG blob.
  *
  * @param {import('./viewport.js').RasterViewport} viewport Active viewport.

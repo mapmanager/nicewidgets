@@ -3,10 +3,10 @@
 import {autoRange, ContrastRangePopover} from './contrast-range.js';
 import {
   clipboardCopyAvailable,
-  clipboardImageSupported,
   composeViewportPngDataUrl,
   copyViewportToClipboard,
-} from './clipboard.js?v=copy-1';
+  selectClipboardCopyPath,
+} from './clipboard.js?v=copy-2';
 import {lucideIcon} from './icons.js?v=roi-chrome-1';
 import {LUT_LABELS, lutTable} from './lut.js';
 import {
@@ -204,8 +204,8 @@ export class RasterViewer {
    *   valid range is greater than 1 through 2 inclusive. `roiHostMode` defaults
    *   to `local` (JS mutates its own ROI list). Use `delegated` when a host owns
    *   ROI truth and must accept request events before silent `*Roi` APIs run.
-   *   `hostClipboardBridge` enables Copy view when the browser Clipboard API is
-   *   unavailable (NiceGUI native / pywebview) by emitting PNG bytes to Python.
+   *   `hostClipboardBridge` prefers the Python PNG clipboard bridge (native /
+   *   pywebview). When false, Copy view uses the browser Clipboard API only.
    */
   constructor(host, options = {}) {
     this.host = host;
@@ -1958,15 +1958,16 @@ export class RasterViewer {
       copyButton.disabled = true;
       try {
         const channelIds = group.map(channel => channel.id);
-        if (clipboardImageSupported()) {
-          await copyViewportToClipboard(viewport);
-        } else if (this.hostClipboardBridge) {
+        const copyPath = selectClipboardCopyPath(this.hostClipboardBridge);
+        if (copyPath === 'host') {
           const pngDataUrl = await composeViewportPngDataUrl(viewport);
           this.dispatch('raster-copy-view-request', {
             dataset_id: this.dataset.id,
             png_data_url: pngDataUrl,
             channels: channelIds,
           });
+        } else if (copyPath === 'browser') {
+          await copyViewportToClipboard(viewport);
         } else {
           throw new Error('Image clipboard access is unavailable in this browser context');
         }

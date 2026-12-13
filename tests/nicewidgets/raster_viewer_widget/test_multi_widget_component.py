@@ -34,7 +34,7 @@ def test_widget_config_exposes_slice_wheel_direction() -> None:
     assert "wheelZoomFactor: this.wheelZoomFactor" in component
     assert "initialChannelToolbarsVisible: {type: Boolean, default: true}" in component
     assert "setChannelToolbarsVisible(this.initialChannelToolbarsVisible)" in component
-    assert "hostClipboardBridge: {type: Boolean, default: true}" in component
+    assert "hostClipboardBridge: {type: Boolean, default: false}" in component
     assert "hostClipboardBridge: this.hostClipboardBridge" in component
 
 

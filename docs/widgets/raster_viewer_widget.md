@@ -23,10 +23,11 @@ Three chrome layers (names match Viewer options toggles where applicable):
    (add/delete/edit/commit/cancel) in normal left-to-right flow.
 3. **Channel Toolbars** — per-pane header rows (channel index, enable, LUT,
    Set contrast) plus **Copy view to clipboard**; shown/hidden together via
-   the Channel Toolbars option. Copy uses the browser Clipboard API on web,
-   and on NiceGUI native/pywebview composes a PNG in JS then writes via
-   ``nicewidgets.utils.clipboard.copy_png_bytes_to_native_clipboard``
-   (requires the optional desktop extras: ``pyperclipimg`` + Pillow).
+   the Channel Toolbars option. On NiceGUI native/pywebview, Copy prefers the
+   Python host bridge (compose PNG in JS, then
+   ``nicewidgets.utils.clipboard.copy_png_bytes_to_native_clipboard``; requires
+   optional desktop extras: ``pyperclipimg`` + Pillow). On web, Copy uses the
+   browser Clipboard API only.
 
 Also:
 

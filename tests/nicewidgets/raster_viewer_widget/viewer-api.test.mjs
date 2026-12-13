@@ -437,6 +437,19 @@ test('hostClipboardBridge coercion accepts NiceGUI string true', () => {
   assert.equal(coerce(undefined), false);
 });
 
+test('selectClipboardCopyPath prefers host bridge over browser API', async () => {
+  const {selectClipboardCopyPath} = await import(
+    '../../../src/nicewidgets/raster_viewer_widget/web/clipboard.js'
+  );
+  assert.equal(selectClipboardCopyPath(true), 'host');
+  assert.equal(selectClipboardCopyPath('true'), 'host');
+  assert.notEqual(selectClipboardCopyPath('false'), 'host');
+  assert.notEqual(selectClipboardCopyPath(false), 'host');
+  // Without a bridge, path depends on clipboardImageSupported() in this runtime.
+  const browserOrNone = selectClipboardCopyPath(false);
+  assert.ok(browserOrNone === 'browser' || browserOrNone === 'none');
+});
+
 test('ROI toolbar divider shows only beside neighboring chrome', () => {
   const viewer = Object.create(RasterViewer.prototype);
   const divider = {hidden: true};

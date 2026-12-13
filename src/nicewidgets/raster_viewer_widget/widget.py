@@ -13,6 +13,7 @@ from nicewidgets.utils.clipboard import (
     copy_png_bytes_to_native_clipboard,
     png_bytes_from_data_url,
 )
+from nicewidgets.utils.desktop import is_pywebview_desktop
 from nicewidgets.utils.logging import get_logger
 
 from .channel_api import ChannelApi
@@ -65,6 +66,8 @@ from .source_registry import REGISTRY, ROUTE_PREFIX, ensure_routes_registered
 from .xy_plot_api import XYPlotApi
 
 logger = get_logger(__name__)
+
+_COPY_VIEW_SUCCESS_MESSAGE = 'View copied to clipboard.'
 
 JAVASCRIPT_TIMEOUT_SECONDS = 5.0
 WEB_ASSETS = Path(__file__).resolve().parent / "web"
@@ -141,14 +144,17 @@ class RasterViewerWidget(ui.element, component="web/raster_viewer_component.js")
                 "roi-host-mode": self._config.roi_host_mode.value,
                 "invert-slice-wheel": self._config.invert_slice_wheel,
                 "wheel-zoom-factor": self._config.wheel_zoom_factor,
-                # Always advertise the bridge: JS prefers the browser Clipboard
-                # API when available, and only emits raster-copy-view-request
-                # when that API is missing (typical NiceGUI native / pywebview).
-                "host-clipboard-bridge": True,
+                # Native/pywebview: JS prefers this bridge (browser image
+                # clipboard often feature-detects true then fails). Web: false
+                # so Copy view uses navigator.clipboard only.
+                "host-clipboard-bridge": is_pywebview_desktop(),
             }
         )
         self.classes("w-full h-full min-h-0")
         self.on_viewer_event(COPY_VIEW_REQUESTED_EVENT, self._on_copy_view_requested)
+        # Web Copy view succeeds in JS then emits toolbar action; native toasts
+        # from ``_on_copy_view_requested`` after the host clipboard write.
+        self.on_toolbar_action(self._on_copy_view_toolbar_action)
         if on_channel_selected is not None:
             self.on_channel_selected(on_channel_selected)
         if on_display_changed is not None:
@@ -732,8 +738,8 @@ class RasterViewerWidget(ui.element, component="web/raster_viewer_component.js")
     def _on_copy_view_requested(self, event: events.GenericEventArguments) -> None:
         """Write a JS-composed viewport PNG to the native OS clipboard.
 
-        Used when the browser Clipboard API cannot write images (NiceGUI
-        native / pywebview). Web sessions copy entirely in JavaScript.
+        Used when ``host-clipboard-bridge`` is enabled (NiceGUI native /
+        pywebview). Web sessions copy entirely in JavaScript.
 
         Args:
             event: NiceGUI custom-event wrapper from ``raster-copy-view-request``.
@@ -748,6 +754,24 @@ class RasterViewerWidget(ui.element, component="web/raster_viewer_component.js")
         except Exception as exc:
             logger.exception('Native raster copy-view clipboard write failed')
             ui.notify(f'Copy failed: {exc}', type='negative')
+            return
+        ui.notify(_COPY_VIEW_SUCCESS_MESSAGE, type='positive')
+
+    def _on_copy_view_toolbar_action(self, event: RasterToolbarActionEvent) -> None:
+        """Toast after a successful browser-side Copy view.
+
+        Native Copy view already notifies from ``_on_copy_view_requested``; skip
+        here so the JS ``copy-view`` toolbar echo does not double-toast.
+
+        Args:
+            event: Toolbar action from the JavaScript viewer.
+
+        Returns:
+            None.
+        """
+        if event.action != 'copy-view' or is_pywebview_desktop():
+            return
+        ui.notify(_COPY_VIEW_SUCCESS_MESSAGE, type='positive')
 
     def _release_source(self) -> None:
         """Idempotently unregister the current Python source."""

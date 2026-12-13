@@ -7,7 +7,7 @@
  * does not. Versioning the CSS URL (same as the JS entry) keeps app and web
  * chrome in sync without divergent code paths.
  */
-const RASTER_VIEWER_ASSETS_VERSION = 'layout-preserve-zoom-1';
+const RASTER_VIEWER_ASSETS_VERSION = 'copy-view-host-1';
 
 const stylesheetPromises = new Map();
 
@@ -51,9 +51,9 @@ export default {
     roiHostMode: {type: String, default: 'local'},
     invertSliceWheel: {type: Boolean, default: true},
     wheelZoomFactor: {type: Number, default: 1.06},
-    // Default on so native/pywebview Copy view works even if the Python prop
-    // is late or string-coerced; JS still prefers the browser Clipboard API.
-    hostClipboardBridge: {type: Boolean, default: true},
+    // Default off for browser sessions. Python sets true under pywebview so
+    // Copy view prefers the host PNG bridge over flaky WKWebView clipboard.
+    hostClipboardBridge: {type: Boolean, default: false},
     resourcePath: {type: String, required: true},
   },
   mounted() {
