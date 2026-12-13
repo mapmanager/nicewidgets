@@ -563,6 +563,20 @@ class TreeWidget:
         if rows_to_add:
             self.expand_group(group_id)
 
+    def auto_size_all_columns(self) -> None:
+        """Resize columns to fit rendered cell and header contents.
+
+        Matches AG Grid's column-menu **Autosize All Columns** action
+        (``api.autoSizeAllColumns()``). No-op when the grid is not built yet.
+        Only currently rendered rows are measured (AG Grid row virtualisation).
+
+        Returns:
+            None.
+        """
+        if self._grid is None:
+            return
+        self._grid.run_grid_method('autoSizeAllColumns')
+
     def expand_all_nodes(self) -> None:
         """Expand every tree group on the client."""
         if self._grid is None:

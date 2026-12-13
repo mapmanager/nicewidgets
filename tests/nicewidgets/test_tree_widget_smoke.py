@@ -617,6 +617,22 @@ def test_single_row_selection_uses_one_atomic_grid_command() -> None:
     assert calls == [('row', ('/a', 'setSelected', True, True))]
 
 
+def test_auto_size_all_columns_calls_ag_grid_api() -> None:
+    """Public autosize must match AG Grid column-menu Autosize All Columns."""
+    tw = TreeWidget(columns=_sample_columns(), row_id_field='row_id', rows=_sample_rows())
+    grid, calls = _recording_grid()
+    tw._grid = grid  # type: ignore[assignment]
+
+    tw.auto_size_all_columns()
+
+    assert calls == [('grid', ('autoSizeAllColumns',))]
+
+
+def test_auto_size_all_columns_noop_before_grid_is_built() -> None:
+    tw = TreeWidget(columns=_sample_columns(), row_id_field='row_id', rows=_sample_rows())
+    tw.auto_size_all_columns()
+
+
 def test_empty_selection_uses_deselect_all() -> None:
     tw = TreeWidget(columns=_sample_columns(), row_id_field='row_id', rows=_sample_rows())
     grid, calls = _recording_grid()
