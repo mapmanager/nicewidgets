@@ -368,6 +368,39 @@ def test_get_displayed_rows_uses_run_javascript_for_grid_state(monkeypatch: Any)
     assert 'getElement(77)' in scripts[0]
 
 
+def test_get_displayed_row_fields_projects_requested_keys(monkeypatch: Any) -> None:
+    """Lean projection should request only named fields from node.data."""
+    scripts: list[str] = []
+
+    async def fake_run_javascript(script: str, timeout: float = 1.0) -> list[dict[str, str]]:
+        scripts.append(script)
+        assert timeout == 5.0
+        return [
+            {'row_id': '/b', 'tree_row_type': 'file'},
+            {'row_id': '/a', 'tree_row_type': 'file'},
+        ]
+
+    monkeypatch.setattr(tree_widget.ui, 'run_javascript', fake_run_javascript)
+    tw = TreeWidget(columns=_sample_columns(), row_id_field='row_id', rows=_sample_rows())
+    tw._grid = SimpleNamespace(id=77)
+
+    rows = asyncio.run(tw.get_displayed_row_fields(('row_id', 'tree_row_type')))
+
+    assert rows == [
+        {'row_id': '/b', 'tree_row_type': 'file'},
+        {'row_id': '/a', 'tree_row_type': 'file'},
+    ]
+    assert '["row_id", "tree_row_type"]' in scripts[0]
+    assert 'node.data' not in scripts[0] or 'data[field]' in scripts[0]
+    assert 'rows.push(node.data)' not in scripts[0]
+
+
+def test_get_displayed_row_fields_rejects_empty_fields() -> None:
+    tw = TreeWidget(columns=_sample_columns(), row_id_field='row_id', rows=_sample_rows())
+    with pytest.raises(ValueError, match='non-empty'):
+        asyncio.run(tw.get_displayed_row_fields(()))
+
+
 def test_index_column_value_getter_uses_level_and_for_each_node() -> None:
     js = _index_column_value_getter_js()
     assert 'node.level !== 0' in js

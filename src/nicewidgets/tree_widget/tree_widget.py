@@ -629,6 +629,12 @@ class TreeWidget:
     async def get_displayed_rows(self) -> list[dict[str, Any]]:
         """Return AG Grid rows after browser-side filtering/sorting.
 
+        Warning:
+            This returns full ``node.data`` for every displayed node. On large
+            trees that payload can exceed the NiceGUI websocket size limit.
+            Prefer :meth:`get_displayed_row_fields` when only a few columns are
+            needed (for example batch file-id collection).
+
         Returns:
             Displayed row dictionaries in user-visible order.
 
@@ -655,6 +661,72 @@ class TreeWidget:
             return []
         if not isinstance(rows, list):
             raise RuntimeError(f'Expected AG Grid displayed rows as list, got {type(rows).__name__}')
+        return [dict(row) for row in rows if isinstance(row, dict)]
+
+    async def get_displayed_row_fields(
+        self,
+        fields: Sequence[str],
+    ) -> list[dict[str, Any]]:
+        """Return selected fields from AG Grid rows after filter/sort.
+
+        Only the requested keys are copied from each ``node.data`` object before
+        the value crosses the websocket. Use this for large trees when callers
+        need identifiers or a few columns rather than full row payloads.
+
+        Args:
+            fields: Non-empty sequence of row-data keys to project.
+
+        Returns:
+            Displayed row projections in user-visible order. Missing keys are
+            omitted from each projected dict (same as a missing JS property).
+
+        Raises:
+            ValueError: If ``fields`` is empty or contains a non-string key.
+            RuntimeError: If browser JS returns a non-list.
+        """
+        field_list = [str(field) for field in fields]
+        if not field_list:
+            raise ValueError('fields must be a non-empty sequence of strings')
+        if any(not field for field in field_list):
+            raise ValueError('fields must not contain empty strings')
+
+        if self._grid is None:
+            projected: list[dict[str, Any]] = []
+            for row in self._rows:
+                item = {field: row[field] for field in field_list if field in row}
+                projected.append(item)
+            return projected
+
+        grid_id = int(self._grid.id)
+        fields_literal = json.dumps(field_list)
+        script = f"""
+            (() => {{
+                const grid = getElement({grid_id});
+                if (!grid || !grid.api) {{
+                    throw new Error('AG Grid API is not available for tree widget {grid_id}');
+                }}
+                const fields = {fields_literal};
+                const rows = [];
+                grid.api.forEachNodeAfterFilterAndSort(node => {{
+                    const data = node.data || {{}};
+                    const row = {{}};
+                    for (const field of fields) {{
+                        if (Object.prototype.hasOwnProperty.call(data, field)) {{
+                            row[field] = data[field];
+                        }}
+                    }}
+                    rows.push(row);
+                }});
+                return rows;
+            }})()
+            """
+        rows = await ui.run_javascript(script, timeout=5.0)
+        if not rows:
+            return []
+        if not isinstance(rows, list):
+            raise RuntimeError(
+                f'Expected AG Grid displayed row fields as list, got {type(rows).__name__}'
+            )
         return [dict(row) for row in rows if isinstance(row, dict)]
 
     def _build_aggrid_options(self) -> dict[str, Any]:
