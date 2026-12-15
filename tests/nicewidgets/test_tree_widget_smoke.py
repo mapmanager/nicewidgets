@@ -62,12 +62,45 @@ def test_tree_widget_config_defaults() -> None:
     cfg = TreeWidgetConfig()
     assert cfg.selection_mode == 'single'
     assert cfg.clear_selection_on_set_data is True
+    assert cfg.enable_edit_on_double_click is False
+    assert cfg.stop_editing_when_cells_lose_focus is True
     assert cfg.enable_keyboard_row_nav is True
     assert cfg.auto_size_columns is True
     assert cfg.suppress_movable_columns is False
     assert cfg.show_index_column is False
     assert cfg.index_field == 'file_row_index'
     assert cfg.index_header == ''
+
+
+def test_on_edit_emitted_updates_internal_rows_and_callback() -> None:
+    called: list[tuple[str, str, Any, Any, dict[str, Any]]] = []
+
+    def _cb(row_id: str, field: str, old: Any, new: Any, row: dict[str, Any]) -> None:
+        called.append((row_id, field, old, new, row))
+
+    tw = TreeWidget(
+        [
+            ColumnDef(field='row_id', headerName='ID'),
+            ColumnDef(field='accept', headerName='Accept', extra={'editable': True}),
+        ],
+        'row_id',
+        [{'row_id': '/a', 'hierarchy_path': ['/a'], 'accept': True}],
+        on_cell_edited=_cb,
+        config=TreeWidgetConfig(enable_edit_on_double_click=True),
+    )
+    tw._on_edit_emitted(
+        SimpleNamespace(
+            args={
+                'rowId': '/a',
+                'colId': 'accept',
+                'oldValue': True,
+                'newValue': False,
+                'data': {'row_id': '/a', 'hierarchy_path': ['/a'], 'accept': False},
+            }
+        )
+    )
+    assert tw._rows[0]['accept'] is False  # noqa: SLF001
+    assert called and called[0][0] == '/a' and called[0][3] is False
 
 
 def test_normalize_tree_theme() -> None:

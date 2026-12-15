@@ -14,10 +14,14 @@ from typing import Any, Literal
 
 from nicegui import events, ui
 
+from nicewidgets.aggrid_common.boolean_columns import normalize_boolean_edit_columns
 from nicewidgets.aggrid_common.column_def import ColumnDef
 from nicewidgets.tree_widget.config import TreeWidgetConfig, font_scaled_column_width_px
 from nicewidgets.tree_widget.js_hooks import (
+    js_on_cell_double_clicked_start_editing,
+    js_on_cell_editing_stopped_emit_change,
     js_on_cell_key_down_select_prev_next,
+    js_on_cell_value_changed_emit_change,
     js_on_row_clicked,
     js_on_row_group_closed,
     js_on_row_group_opened,
@@ -145,6 +149,7 @@ class TreeWidget:
         rows: Sequence[Mapping[str, Any]] | None = None,
         *,
         on_row_selected: Callable[[dict[str, Any]], None] | None = None,
+        on_cell_edited: Callable[[str, str, Any, Any, dict[str, Any]], None] | None = None,
         on_build_context_menu: Callable[[TreeWidget], None] | None = None,
         config: TreeWidgetConfig | None = None,
         grid_options: Mapping[str, Any] | None = None,
@@ -158,6 +163,10 @@ class TreeWidget:
             row_id_field: Row key containing stable unique row id.
             rows: Initial row set.
             on_row_selected: Callback fired when a row is selected/clicked.
+            on_cell_edited: Optional callback fired after an editable cell
+                finishes editing with a changed value. Signature matches
+                :class:`~nicewidgets.table_widget.table_widget.TableWidget`:
+                ``(row_id, field, old_value, new_value, row)``.
             on_build_context_menu: Callback for caller menu items.
             config: Tree widget behavior/configuration.
             grid_options: Additional AG Grid options merged last.
@@ -171,6 +180,7 @@ class TreeWidget:
         self._row_id_field = row_id_field
         self._path_field = path_field
         self._on_row_selected = on_row_selected
+        self._on_cell_edited = on_cell_edited
         self._on_build_context_menu = on_build_context_menu
         self._config = config or TreeWidgetConfig()
         self._grid_options_user = dict(grid_options or {})
@@ -179,6 +189,7 @@ class TreeWidget:
 
         self._evt_select = f'tree_widget_select_{id(self)}'
         self._evt_expand = f'tree_widget_expand_{id(self)}'
+        self._evt_edit = f'tree_widget_edit_{id(self)}'
 
         self._index_field: str | None = None
         if self._config.show_index_column:
@@ -214,6 +225,7 @@ class TreeWidget:
             built_columns = tuple(columns)
 
         self._column_defs: list[dict[str, Any]] = [c.as_aggrid_column_def() for c in built_columns]
+        normalize_boolean_edit_columns(self._column_defs)
         self._rows: list[dict[str, Any]] = [dict(r) for r in (rows or ())]
         validate_rows_for_row_id_field(self._rows, self._row_id_field)
 
@@ -236,6 +248,7 @@ class TreeWidget:
 
         ui.on(self._evt_select, self._on_select_emitted)
         ui.on(self._evt_expand, self._on_expand_emitted)
+        ui.on(self._evt_edit, self._on_edit_emitted)
 
     def build(self, parent: ui.element | None = None) -> ui.column:
         """Create the wrapper + context menu + AG Grid under ``parent``.
@@ -720,6 +733,20 @@ class TreeWidget:
                 emit_event=self._evt_select,
                 row_id_field=self._row_id_field,
             )
+        if self._config.stop_editing_when_cells_lose_focus:
+            base['stopEditingWhenCellsLoseFocus'] = True
+        # Mirror TableWidget: wire edit hooks from the config flag alone.
+        if self._config.enable_edit_on_double_click:
+            base[':onCellDoubleClicked'] = js_on_cell_double_clicked_start_editing()
+            base[':onCellEditingStopped'] = js_on_cell_editing_stopped_emit_change(
+                emit_event=self._evt_edit,
+                row_id_field=self._row_id_field,
+            )
+            # Native boolean cells often update via value-changed only.
+            base[':onCellValueChanged'] = js_on_cell_value_changed_emit_change(
+                emit_event=self._evt_edit,
+                row_id_field=self._row_id_field,
+            )
         base[':onRowGroupOpened'] = js_on_row_group_opened(
             emit_event=self._evt_expand,
             row_id_field=self._row_id_field,
@@ -851,6 +878,34 @@ class TreeWidget:
             self._expanded_group_ids.add(row_id)
         else:
             self._expanded_group_ids.discard(row_id)
+
+    def _on_edit_emitted(self, e: events.GenericEventArguments) -> None:
+        """Apply an edited cell value to internal rows and notify the caller.
+
+        Args:
+            e: NiceGUI event payload from the cell-editing-stopped JS hook.
+
+        Returns:
+            None.
+        """
+        args: dict[str, Any] = e.args or {}
+        row_id = args.get('rowId')
+        col_id = args.get('colId')
+        old_value = args.get('oldValue')
+        new_value = args.get('newValue')
+        data = args.get('data') or {}
+        if row_id is None or col_id is None:
+            return
+        row_id_str = str(row_id)
+        field = str(col_id)
+        if old_value == new_value:
+            return
+        for i, row in enumerate(self._rows):
+            if str(row.get(self._row_id_field)) == row_id_str:
+                self._rows[i][field] = new_value
+                break
+        if self._on_cell_edited is not None and isinstance(data, dict):
+            self._on_cell_edited(row_id_str, field, old_value, new_value, dict(data))
 
     def _track_added(self, row: Mapping[str, Any]) -> None:
         path = row.get(self._path_field) or []

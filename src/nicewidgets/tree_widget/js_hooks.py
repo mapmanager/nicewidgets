@@ -1,9 +1,9 @@
 """JS callback strings injected into AG Grid options for ``TreeWidget``.
 
-These are duplicates of the corresponding hooks in
-``nicewidgets.table_widget.js_hooks`` (just the two we use: row clicks and
-ArrowUp/ArrowDown row nav). Duplication keeps ``tree_widget`` self-contained
-and avoids a soft dependency on the ``table_widget`` package.
+These mirror the corresponding hooks in ``nicewidgets.table_widget.js_hooks``
+(row click, keyboard nav, optional cell edit). Duplication keeps
+``tree_widget`` self-contained and avoids a soft dependency on the
+``table_widget`` package.
 """
 
 from __future__ import annotations
@@ -140,6 +140,100 @@ def js_on_row_group_closed(*, emit_event: str, row_id_field: str) -> str:
     }});
   }} catch (err) {{
     console.warn('[tree_widget] onRowGroupClosed failed', err);
+  }}
+}}
+""".strip()
+
+
+def js_on_cell_double_clicked_start_editing() -> str:
+    """Build ``onCellDoubleClicked`` callback that starts editing clicked cell.
+
+    Returns:
+        JS arrow-function source for ``:onCellDoubleClicked``.
+    """
+    return """
+(params) => {
+  try {
+    const api = params?.api;
+    const colId = params?.column?.getId ? params.column.getId() : null;
+    const rowIndex = params?.rowIndex ?? null;
+    if (!api || colId === null || rowIndex === null) return;
+    api.startEditingCell({ rowIndex: rowIndex, colKey: colId });
+  } catch (err) {
+    console.warn('[tree_widget] onCellDoubleClicked failed', err);
+  }
+}
+""".strip()
+
+
+def js_on_cell_editing_stopped_emit_change(*, emit_event: str, row_id_field: str) -> str:
+    """Build ``onCellEditingStopped`` callback emitting changed-value payload.
+
+    Args:
+        emit_event: NiceGUI ``ui.on`` event name to emit.
+        row_id_field: Row dict key whose value is the unique row id.
+
+    Returns:
+        JS arrow-function source for ``:onCellEditingStopped``.
+    """
+    return f"""
+(params) => {{
+  try {{
+    const data = params?.data ?? null;
+    const colId = params?.column?.getId?.() ?? null;
+    const rowIndex = params?.rowIndex ?? null;
+    const oldValue = params?.oldValue;
+    const newValue = params?.value;
+    if (oldValue === newValue) return;
+    const rowId = data ? String(data['{row_id_field}']) : null;
+    emitEvent('{emit_event}', {{
+      rowIndex: rowIndex,
+      rowId: rowId,
+      colId: colId,
+      oldValue: oldValue,
+      newValue: newValue,
+      data: data,
+    }});
+  }} catch (err) {{
+    console.warn('[tree_widget] onCellEditingStopped failed', err);
+  }}
+}}
+""".strip()
+
+
+def js_on_cell_value_changed_emit_change(*, emit_event: str, row_id_field: str) -> str:
+    """Build ``onCellValueChanged`` callback for native boolean toggles.
+
+    AG Grid ``cellDataType: 'boolean'`` checkboxes often update via value-changed
+    rather than a full edit-start/edit-stop cycle.
+
+    Args:
+        emit_event: NiceGUI ``ui.on`` event name to emit.
+        row_id_field: Row dict key whose value is the unique row id.
+
+    Returns:
+        JS arrow-function source for ``:onCellValueChanged``.
+    """
+    return f"""
+(params) => {{
+  try {{
+    const data = params?.data ?? null;
+    const colId = params?.column?.getId?.() ?? null;
+    const rowIndex = params?.rowIndex ?? null;
+    const oldValue = params?.oldValue;
+    const newValue = params?.newValue;
+    if (oldValue === newValue) return;
+    const rowId = data ? String(data['{row_id_field}']) : null;
+    emitEvent('{emit_event}', {{
+      rowIndex: rowIndex,
+      rowId: rowId,
+      colId: colId,
+      oldValue: oldValue,
+      newValue: newValue,
+      data: data,
+    }});
+  }} catch (err) {{
+    console.warn('[tree_widget] onCellValueChanged failed', err);
   }}
 }}
 """.strip()

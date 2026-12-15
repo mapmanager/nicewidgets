@@ -9,6 +9,7 @@ from typing import Any, Literal
 
 from nicegui import events, ui
 
+from nicewidgets.aggrid_common.boolean_columns import normalize_boolean_edit_columns
 from nicewidgets.table_widget.column_def import ColumnDef
 from nicewidgets.table_widget.config import SelectionMode, TableWidgetConfig
 from nicewidgets.utils.clipboard import copy_to_clipboard
@@ -17,6 +18,7 @@ from nicewidgets.table_widget.js_hooks import (
     js_on_cell_double_clicked_start_editing,
     js_on_cell_editing_stopped_emit_change,
     js_on_cell_key_down_select_prev_next,
+    js_on_cell_value_changed_emit_change,
     js_on_row_clicked,
 )
 
@@ -166,6 +168,7 @@ class TableWidget:
             built_columns = tuple(columns)
 
         self._column_defs: list[dict[str, Any]] = [c.as_aggrid_column_def() for c in built_columns]
+        normalize_boolean_edit_columns(self._column_defs)
         for group_index, field in enumerate(self._row_group_fields):
             column_def = next(column for column in self._column_defs if column.get('field') == field)
             column_def['rowGroup'] = True
@@ -594,6 +597,10 @@ class TableWidget:
         if self._config.enable_edit_on_double_click:
             base[':onCellDoubleClicked'] = js_on_cell_double_clicked_start_editing()
             base[':onCellEditingStopped'] = js_on_cell_editing_stopped_emit_change(
+                emit_event=self._evt_edit,
+                row_id_field=self._row_id_field,
+            )
+            base[':onCellValueChanged'] = js_on_cell_value_changed_emit_change(
                 emit_event=self._evt_edit,
                 row_id_field=self._row_id_field,
             )

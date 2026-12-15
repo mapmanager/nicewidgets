@@ -15,15 +15,21 @@ class TreeWidgetConfig:
     """Grid-level options for ``TreeWidget``.
 
     Mirrors the relevant fields of
-    :class:`nicewidgets.table_widget.config.TableWidgetConfig`. Inline cell
-    editing is not part of the v1 surface.
+    :class:`nicewidgets.table_widget.config.TableWidgetConfig`.
 
     Attributes:
         selection_mode: Row selection behavior.
         clear_selection_on_set_data: Clear tracked/grid selection when
             replacing all rows via :meth:`TreeWidget.set_data`.
+        enable_edit_on_double_click: When true, double-click starts editing
+            (same path as :class:`~nicewidgets.table_widget.table_widget.TableWidget`)
+            and finished edits emit ``on_cell_edited`` when provided. Editable
+            boolean columns are normalized to NiceGUI ``cellDataType: 'boolean'``
+            toggles. Default false keeps existing trees read-only unless opted in.
         enable_keyboard_row_nav: ArrowUp/ArrowDown select previous/next
             displayed row.
+        stop_editing_when_cells_lose_focus: End edits when focus leaves the
+            grid (only relevant when editing is enabled).
         auto_size_columns: Forwarded to ``ui.aggrid(auto_size_columns=...)``.
         fit_columns_on_grid_resize: When true, AG Grid calls
             ``sizeColumnsToFit`` after browser-side grid size changes.
@@ -58,7 +64,9 @@ class TreeWidgetConfig:
 
     selection_mode: SelectionMode = 'single'
     clear_selection_on_set_data: bool = True
+    enable_edit_on_double_click: bool = False
     enable_keyboard_row_nav: bool = True
+    stop_editing_when_cells_lose_focus: bool = True
     auto_size_columns: bool = True
     fit_columns_on_grid_resize: bool = False
     suppress_movable_columns: bool = False

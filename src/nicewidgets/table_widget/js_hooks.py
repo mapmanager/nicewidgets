@@ -102,3 +102,38 @@ def js_on_cell_editing_stopped_emit_change(*, emit_event: str, row_id_field: str
   }}
 }}
 """.strip()
+
+
+def js_on_cell_value_changed_emit_change(*, emit_event: str, row_id_field: str) -> str:
+    """Build ``onCellValueChanged`` callback for native boolean toggles.
+
+    Args:
+        emit_event: NiceGUI ``ui.on`` event name to emit.
+        row_id_field: Row dict key whose value is the unique row id.
+
+    Returns:
+        JS arrow-function source for ``:onCellValueChanged``.
+    """
+    return f"""
+(params) => {{
+  try {{
+    const data = params?.data ?? null;
+    const colId = params?.column?.getId?.() ?? null;
+    const rowIndex = params?.rowIndex ?? null;
+    const oldValue = params?.oldValue;
+    const newValue = params?.newValue;
+    if (oldValue === newValue) return;
+    const rowId = data ? String(data['{row_id_field}']) : null;
+    emitEvent('{emit_event}', {{
+      rowIndex: rowIndex,
+      rowId: rowId,
+      colId: colId,
+      oldValue: oldValue,
+      newValue: newValue,
+      data: data,
+    }});
+  }} catch (err) {{
+    console.warn('[table_widget] onCellValueChanged failed', err);
+  }}
+}}
+""".strip()
