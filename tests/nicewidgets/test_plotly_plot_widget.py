@@ -173,8 +173,9 @@ def test_build_plotly_figure_dict_includes_config_and_shapes() -> None:
     assert figure["layout"]["legend"]["orientation"] == "h"
     assert figure["layout"]["margin"]["b"] == 40
     assert figure["layout"]["paper_bgcolor"] == "white"
-    assert figure["config"]["editable"] is True
+    assert figure["config"]["editable"] is False
     assert figure["config"]["scrollZoom"] is True
+    assert figure["config"]["edits"]["shapePosition"] is False
     assert figure["config"]["edits"]["titleText"] is False
 
 
@@ -663,6 +664,25 @@ def test_event_overlays_render_as_non_editable_rects(
     assert shapes[1]["name"] == "event:7"
     assert shapes[1]["editable"] is False
     assert shapes[1]["yref"] == "paper"
+
+
+def test_event_overlays_set_editable_toggles_shape_flag(
+    fake_plotly: list[_FakePlotlyElement],
+) -> None:
+    """Callers should be able to lock or unlock event rect overlays."""
+    widget = PlotlyPlotWidget()
+    widget.events.set_events([PlotlyEventOverlay(id="7", x0=1.0, x1=2.0)])
+
+    assert widget.events.editable is False
+    assert widget.figure["layout"]["shapes"][0]["editable"] is False
+
+    widget.events.set_editable(True)
+    assert widget.events.editable is True
+    assert widget.figure["layout"]["shapes"][0]["editable"] is True
+
+    widget.events.set_editable(False)
+    assert widget.events.editable is False
+    assert widget.figure["layout"]["shapes"][0]["editable"] is False
 
 
 def test_event_overlays_survive_set_series(fake_plotly: list[_FakePlotlyElement]) -> None:

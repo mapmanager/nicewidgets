@@ -70,6 +70,7 @@ class PlotlyEventOverlayApi:
         self._events: dict[str, PlotlyEventOverlay] = {}
         self._selected_event_id: str | None = None
         self.visible = True
+        self.editable = False
 
     @property
     def selected_event_id(self) -> str | None:
@@ -131,12 +132,25 @@ class PlotlyEventOverlayApi:
         self.visible = bool(visible)
         self._owner._apply_event_overlays()
 
+    def set_editable(self, editable: bool) -> None:
+        """Allow or block Plotly editing of event rect overlays.
+
+        Event overlays default to locked. Callers that want the user to drag
+        overlay rects can turn this on. Plotly honors the per-shape flag only
+        when the plot is not in the older global shape-edit mode.
+
+        Args:
+            editable: Whether event rect overlays can be edited in the browser.
+        """
+        self.editable = bool(editable)
+        self._owner._apply_event_overlays()
+
     def get_events(self) -> list[PlotlyEventOverlay]:
         """Return overlays sorted by id string."""
         return [self._events[key] for key in sorted(self._events)]
 
     def build_plotly_shapes(self) -> list[dict[str, Any]]:
-        """Build non-editable Plotly ``rect`` shapes for current overlays."""
+        """Build Plotly ``rect`` shapes for current overlays."""
         if not self.visible or not self._events:
             return []
         return [self._event_to_shape(event) for event in self.get_events()]
@@ -162,7 +176,7 @@ class PlotlyEventOverlayApi:
             "yref": "paper",
             "fillcolor": style.fill_color,
             "line": line,
-            "editable": False,
+            "editable": bool(self.editable),
             "layer": "below",
         }
 

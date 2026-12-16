@@ -288,13 +288,16 @@ def build_plotly_figure_dict(
         "data": list(data or []),
         "layout": layout,
         "config": {
-            "editable": True,
+            # Per-shape ``editable`` is ignored while the older global edit
+            # mode is on. Keep this off so measurement lines can opt in and
+            # event rect overlays can stay locked.
+            "editable": False,
             "scrollZoom": True,
             "displaylogo": False,
             "responsive": True,
             "displayModeBar": bool(show_plotly_toolbar),
             "edits": {
-                "shapePosition": True,
+                "shapePosition": False,
                 "titleText": False,
                 "axisTitleText": False,
                 "legendText": False,
@@ -2160,9 +2163,9 @@ Plotly.relayout(plotDiv, {json.dumps(payload)});
             config = {}
             self._figure["config"] = config
         config["displayModeBar"] = bool(self._display_options.show_plotly_toolbar)
-        config["editable"] = True
+        config["editable"] = False
         config["edits"] = {
-            "shapePosition": True,
+            "shapePosition": False,
             "titleText": False,
             "axisTitleText": False,
             "legendText": False,
