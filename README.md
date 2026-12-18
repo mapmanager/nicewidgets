@@ -9,6 +9,12 @@ It depends on **NiceGUI**. It is **not** the CloudScope application, and it does
 
 NiceWidgets was extracted from the CloudScope project as a standalone package. This repository does not preserve the original Git history.
 
+## Requirements
+
+- Python 3.14+ (see `.python-version`)
+- [uv](https://docs.astral.sh/uv/)
+- NiceGUI 4.2+ (installed by `uv sync`)
+
 ## Install (development)
 
 ```bash
