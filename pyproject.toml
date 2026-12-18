@@ -28,7 +28,7 @@ classifiers = [
 requires-python = ">=3.12"
 dependencies = [
     # RasterViewerWidget is developed and tested against the NiceGUI 3.15 API.
-    "nicegui>=3.15.0",
+    "nicegui>=3.19.0,<4",
     # Conservative floors: APIs used are longstanding; do not mirror lockfile tips.
     "numpy>=1.26.0",
     "pandas>=2.0.0",
